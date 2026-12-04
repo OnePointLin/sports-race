@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>動物運動會</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='30' fill='%23e98a5f'/%3E%3Cpath d='M0 46 H120 M0 76 H120' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M44 34 h32 l-3 18 c-2 12 -24 12 -26 0z' fill='%23ffd45a' stroke='%23d9a22a' stroke-width='4' stroke-linejoin='round'/%3E%3Crect x='54' y='62' width='12' height='12' fill='%23d9a22a'/%3E%3Crect x='42' y='74' width='36' height='14' rx='4' fill='%238a5d3b'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#5f4b45; --sub:#9a8a80; --card:#fffaf3; --line:#e6dccf;
+    --accent:#f08a4b; --accent-d:#cf6a2c; --title:#d9603a;
+    --s:1; --ox:0px; --oy:0px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+  body{
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;color:var(--ink);
+    background:#a8d88a;touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  }
+  button{touch-action:manipulation;font:inherit}
+  #probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;
+    padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  #world{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .fan{animation:cheer .5s ease-in-out infinite alternate}
+  @keyframes cheer{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+
+  /* 固定 360x640 的畫面，整體等比例縮放，多出來的地方由背景補滿 */
+  .stage{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0;
+    transform:translate(var(--ox),var(--oy)) scale(var(--s))}
+  .screen{position:absolute;inset:0;display:none}
+  .screen.on{display:block}
+
+  .btn{
+    border:none;cursor:pointer;font-weight:bold;letter-spacing:2px;color:#fff;
+    background:var(--accent);padding:11px 30px;border-radius:999px;font-size:16px;
+    box-shadow:0 5px 0 var(--accent-d);transition:transform .1s;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--accent-d)}
+  .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 5px 0 var(--line);border:2px solid var(--line)}
+  .btn.small{padding:7px 15px;font-size:14px;letter-spacing:1px}
+
+  /* 首頁 */
+  .ttl{position:absolute;left:0;right:0;top:34px;text-align:center;pointer-events:none}
+  .ttl h1{font-size:42px;letter-spacing:6px;color:var(--title);
+    text-shadow:3px 3px 0 #fff,-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff}
+  .ttl .sub{display:inline-block;margin-top:8px;font-size:14.5px;color:#8a5a3c;background:rgba(255,255,255,.88);
+    padding:3px 14px;border-radius:999px;font-weight:bold;letter-spacing:1px}
+  .card{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,250,243,.97);
+    border:3px solid var(--line);border-radius:24px;padding:12px 14px 14px;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.06)}
+  .pickh{font-size:14px;font-weight:bold;color:var(--title);letter-spacing:2px;margin-bottom:6px}
+  .picks{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .pk{cursor:pointer;background:#fff;border:2.5px solid var(--line);border-radius:16px;padding:2px 0 1px;display:flex;flex-direction:column;align-items:center}
+  .pk svg{width:42px;height:42px}
+  .pk span{font-size:11.5px;font-weight:bold;color:var(--sub);line-height:1.2}
+  .pk.on{border-color:var(--accent);background:#fff1e4;box-shadow:0 3px 0 var(--accent-d)}
+  .pk.on span{color:var(--accent-d)}
+  .rule{font-size:12.5px;color:var(--sub);margin:8px 0 2px;line-height:1.5}
+  .bestrow{margin:4px 0 10px;font-size:14px;color:var(--sub)}
+  .bestrow b{font-size:20px;color:var(--title);margin:0 3px}
+  .minirow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .chipbtn{cursor:pointer;display:flex;align-items:center;gap:5px;background:#fff;border:2px solid var(--line);
+    border-radius:999px;padding:4px 12px 4px 6px;font-size:13px;font-weight:bold;color:var(--ink);box-shadow:0 3px 0 var(--line)}
+  .chipbtn svg{width:22px;height:26px}
+  .cnt{display:flex;align-items:center;gap:1px;font-size:13px;font-weight:bold;color:var(--sub);background:#fff;border:2px solid var(--line);border-radius:999px;padding:2px 9px 2px 4px}
+  .cnt svg{width:20px;height:24px}
+
+  /* 遊戲中 */
+  .hud{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:flex-start;justify-content:space-between}
+  .pill{background:#fff;border:3px solid var(--line);border-radius:22px;padding:2px 14px 4px;text-align:center;box-shadow:0 4px 0 var(--line);min-width:122px}
+  .pill.rk{min-width:84px}
+  .pill .l{font-size:11.5px;color:var(--sub);letter-spacing:2px}
+  .pill .n{font-size:27px;font-weight:bold;color:var(--title);line-height:1.05;font-variant-numeric:tabular-nums}
+  .pill .n small{font-size:13px;color:var(--sub);margin-left:3px}
+  .mini{position:absolute;left:10px;top:82px;width:340px;height:30px}
+  .cd{position:absolute;left:0;right:0;top:150px;display:none;justify-content:center;pointer-events:none}
+  .cd.on{display:flex}
+  .cd div{min-width:116px;height:116px;padding:0 18px;border-radius:999px;background:#fff;border:5px solid var(--accent);box-shadow:0 7px 0 var(--accent-d);
+    display:flex;align-items:center;justify-content:center;font-size:50px;font-weight:bold;color:var(--title);letter-spacing:2px;animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
+  .cd div.small{font-size:34px}
+  .toast{position:absolute;left:50%;top:126px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+    background:#fff6d8;border:3px solid #eab33f;color:#a8701e;border-radius:999px;padding:5px 16px;
+    font-weight:bold;font-size:15px;letter-spacing:1px;display:none}
+  .toast.bad{background:#ffe9e4;border-color:#e8553f;color:#c4402f}
+  .toast.on{display:block;animation:toast 1.4s ease both}
+  @keyframes toast{0%{opacity:0;transform:translate(-50%,-10px) scale(.7)}14%{opacity:1;transform:translate(-50%,0) scale(1.06)}
+    22%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0}}
+  .ctrls{position:absolute;left:12px;right:12px;top:542px;display:flex;gap:10px}
+  .ctl{flex:1;height:86px;cursor:pointer;border-radius:24px;background:var(--card);border:3px solid var(--line);box-shadow:0 6px 0 #d8ccbc;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:bold;font-size:17px;letter-spacing:2px;color:var(--ink);touch-action:none}
+  .ctl svg{width:36px;height:40px}
+  .ctl.foot svg{color:#e98a5f}
+  .ctl.jump{background:var(--accent);border-color:var(--accent-d);color:#fff;box-shadow:0 6px 0 var(--accent-d)}
+  .ctl.next{border-color:#f3b98f;background:#fff3e8}
+  .ctl.down{transform:translateY(4px);box-shadow:0 2px 0 #d8ccbc}
+  .ctl.jump.down{box-shadow:0 2px 0 var(--accent-d)}
+
+  /* 頒獎 */
+  #podSvg{position:absolute;left:0;top:0;width:360px;height:380px;pointer-events:none}
+  .rank{position:absolute;left:12px;right:12px;top:378px;background:rgba(255,250,243,.97);border:3px solid var(--line);border-radius:22px;padding:6px 12px 8px;box-shadow:0 5px 0 rgba(0,0,0,.06)}
+  .rrow{display:flex;align-items:center;gap:6px;height:30px;border-bottom:2px dashed var(--line);font-size:14.5px;font-weight:bold}
+  .rrow:last-of-type{border-bottom:none}
+  .rrow .no{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;background:#c9bfb3;flex:none}
+  .rrow svg{width:28px;height:28px;flex:none}
+  .rrow .nm{flex:1;text-align:left}
+  .rrow .tm{color:var(--title);font-variant-numeric:tabular-nums}
+  .rrow.me{background:#fff1e4;border-radius:12px;margin:0 -6px;padding:0 6px;border-bottom-color:transparent}
+  .you{display:inline-block;background:#e8553f;color:#fff;font-size:11px;border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:1px}
+  .newrec{display:inline-block;background:#e8553f;color:#fff;font-size:11.5px;font-weight:bold;letter-spacing:1px;
+    border-radius:999px;padding:1px 8px;margin-left:4px;animation:pop .4s .2s both}
+  .msg{font-size:13.5px;color:#8a5a3c;font-weight:bold;text-align:center;margin-top:5px}
+  .podbtns{position:absolute;left:0;right:0;top:590px;display:flex;gap:10px;justify-content:center}
+
+  /* 彈窗 */
+  .modal{position:fixed;inset:0;background:rgba(110,80,60,.38);display:none;z-index:80}
+  .modal.on{display:block}
+  .modal .stage{display:flex;align-items:center;justify-content:center;padding:14px}
+  .panel{background:var(--card);border:3px solid var(--line);border-radius:28px;padding:18px 16px;
+    text-align:center;width:100%;max-height:612px;overflow-y:auto;box-shadow:0 8px 0 var(--line);animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .panel h2{color:var(--title);letter-spacing:3px;font-size:24px;margin:2px 0 6px}
+  .panel p{color:var(--sub);line-height:1.7;margin-bottom:10px;font-size:14.5px}
+  .panel .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .rech{font-weight:bold;color:var(--title);letter-spacing:2px;text-align:left;margin:6px 0 4px;font-size:14px}
+  .shelf{display:grid;grid-template-columns:repeat(4,1fr);background:#f6eadb;border-radius:14px;padding:6px 6px 0;margin-bottom:8px}
+  .shelf div{border-bottom:6px solid #c9915e;padding:4px 0 0;display:flex;justify-content:center}
+  .shelf svg{width:62px;height:82px}
+  .reclist{width:100%;border-collapse:collapse;margin:2px 0 12px;font-size:14.5px}
+  .reclist td{padding:6px 4px;border-bottom:2px dashed var(--line)}
+  .reclist td:first-child{width:30px;color:var(--sub);font-weight:bold}
+  .reclist td:nth-child(2){font-weight:bold;color:var(--title);text-align:left}
+  .reclist td:last-child{text-align:right;color:var(--sub);font-size:12.5px}
+  .emptyrec{color:var(--sub);font-size:13.5px;padding:10px 0 14px}
+  .counts{display:flex;gap:8px;justify-content:center;margin:2px 0 8px}
+</style>
+</head>
+<body>
+<div id="probe"></div>
+<svg id="world" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="blush"><stop offset="0" stop-color="#ff8f98" stop-opacity=".75"/><stop offset=".6" stop-color="#ff9ea4" stop-opacity=".45"/><stop offset="1" stop-color="#ffb0b0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="skyG" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="0" y2="200">
+      <stop offset="0" stop-color="#9fd6f4"/><stop offset="1" stop-color="#eaf8ff"/>
+    </linearGradient>
+  </defs>
+  <g id="bg"></g>
+  <g id="far"></g>
+  <g id="stand"></g>
+  <g id="track"></g>
+  <g id="trackObj"></g>
+  <g id="lanes"></g>
+</svg>
+
+<div class="stage" id="main">
+  <!-- 首頁 -->
+  <section class="screen on" id="sTitle">
+    <div class="ttl"><h1>動物運動會</h1><div class="sub">100 公尺跨欄賽跑</div></div>
+    <div class="card">
+      <div class="pickh">選擇你的選手</div>
+      <div class="picks" id="picks"></div>
+      <div class="rule">左腳、右腳輪流按來跑步，看到跨欄就按「跳」</div>
+      <div class="bestrow" id="bestRow"></div>
+      <button class="btn" id="startBtn">上場比賽</button>
+      <div class="minirow" id="titleRow"></div>
+    </div>
+  </section>
+
+  <!-- 比賽 -->
+  <section class="screen" id="sGame">
+    <div class="hud">
+      <button class="btn ghost small" id="pauseBtn">暫停</button>
+      <div class="pill"><div class="l">時間</div><div class="n"><span id="timeNum">0.00</span><small>秒</small></div></div>
+      <div class="pill rk"><div class="l">名次</div><div class="n" id="rankNum">-</div></div>
+    </div>
+    <svg class="mini" id="mini" viewBox="0 0 340 30"></svg>
+    <div class="cd" id="cd"></div>
+    <div class="toast" id="toast"></div>
+    <div class="ctrls">
+      <button class="ctl foot" id="bL"><svg viewBox="0 0 40 48" id="icL"></svg>左腳</button>
+      <button class="ctl jump" id="bJ"><svg viewBox="0 0 40 44"><path d="M20 4 L32 17 H25 V28 H15 V17 H8Z" fill="#fff"/><path d="M6 42 V33 M34 42 V33" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><rect x="3" y="31" width="34" height="6" rx="3" fill="#fff" opacity=".85"/></svg>跳</button>
+      <button class="ctl foot" id="bR"><svg viewBox="0 0 40 48" id="icR"></svg>右腳</button>
+    </div>
+  </section>
+
+  <!-- 頒獎台 -->
+  <section class="screen" id="sPodium">
+    <svg id="podSvg" viewBox="0 0 360 380"></svg>
+    <div class="rank" id="rankCard"></div>
+    <div class="podbtns">
+      <button class="btn ghost small" id="podHome">回首頁</button>
+      <button class="btn small" id="podAgain">再跑一次</button>
+    </div>
+  </section>
+</div>
+
+<!-- 暫停 -->
+<div class="modal" id="pauseModal"><div class="stage"><div class="panel">
+  <h2>休息一下</h2>
+  <p>大家都停下來等你喔</p>
+  <div class="row">
+    <button class="btn ghost small" id="pauseHome">回首頁</button>
+    <button class="btn small" id="pauseGo">繼續比賽</button>
+  </div>
+</div></div></div>
+
+<!-- 紀錄 -->
+<div class="modal" id="recModal"><div class="stage"><div class="panel">
+  <h2>我的獎盃櫃</h2>
+  <div class="counts" id="recCounts"></div>
+  <div id="recShelf"></div>
+  <div class="rech">最快成績</div>
+  <div id="recTop"></div>
+  <div class="row"><button class="btn small" id="recClose">關閉</button></div>
+</div></div></div>
+
+<script>
+{
+const $ = id=>document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const KEY = 'sports-race-';
+
+/* ================= 場景數值（以 360x640 為準） ================= */
+const PX = 28, FIN = 100, NL = 5, LANE_TOP = 296, LANE_H = 46, P_LANE = 4, PSX = 92, RS = .85;
+const JT = .55, JH = 40, TAP_A = 1.2, DECAY = .9, VMAX = 10.5, TLIMIT = 60;
+const footY = i => LANE_TOP + i*LANE_H + 36;
+const JERSEY = [['#b08cf0','#8a62c0'],['#8cc66a','#5f9a45'],['#eab33f','#c18a1c'],['#5aa9d6','#3a86b4'],['#e8553f','#b9402f']];
+const MEDAL = {1:['#ffd45a','#d9a22a','#fff3c2','金牌'],2:['#e3e9f1','#9aa6b8','#ffffff','銀牌'],3:['#eeb07a','#b8733e','#ffe2c6','銅牌']};
+
+/* ================= 動物（和纜車站同一套臉） ================= */
+const EYE = (x,y,r)=>`<ellipse cx="${x}" cy="${y}" rx="${r*1.08}" ry="${r*1.25}" fill="#3f3a55"/><circle cx="${(x+r*.38).toFixed(1)}" cy="${(y-r*.45).toFixed(1)}" r="${(r*.42).toFixed(2)}" fill="#fff"/><circle cx="${(x-r*.35).toFixed(1)}" cy="${(y+r*.5).toFixed(1)}" r="${(r*.18).toFixed(2)}" fill="#fff"/>`;
+const EYES = (x1,x2,y,r=3.4)=>EYE(x1,y,r*1.12)+EYE(x2,y,r*1.12);
+const SMILE = (x,y,w=6)=>`<path d="M${x-w} ${y} q${w} ${w*.8} ${w*2} 0" fill="none" stroke="#4b4566" stroke-width="2.8" stroke-linecap="round"/>`;
+const CHEEK = (x1,x2,y)=>`<ellipse cx="${x1}" cy="${y}" rx="7.5" ry="5" fill="url(#blush)"/><ellipse cx="${x2}" cy="${y}" rx="7.5" ry="5" fill="url(#blush)"/>`;
+/* 插畫感：腮紅漸層、頭頂的亮光 */
+const DEFS = `<defs><radialGradient id="blush"><stop offset="0" stop-color="#ff8f98" stop-opacity=".75"/><stop offset=".6" stop-color="#ff9ea4" stop-opacity=".45"/><stop offset="1" stop-color="#ffb0b0" stop-opacity="0"/></radialGradient>
+  <radialGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+const HL = {rabbit:[38,52,9],chick:[37,40,10],frog:[34,53,10],mouse:[39,48,9],cow:[47,36,7],pig:[37,42,10],penguin:[37,36,9],fox:[32,44,9],bear:[37,41,10],cat:[30,52,8]};
+const SHINE = k=>{ const [x,y,r]=HL[k]; return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.62}" transform="rotate(-30 ${x} ${y})" fill="url(#shine)"/>`; };
+/* 每隻動物分成 b（頭形、耳朵）和 f（五官），跑步時五官往前面轉 */
+const ANI0 = {
+  rabbit:{b:`<ellipse cx="38" cy="28" rx="9" ry="22" fill="#fff" stroke="#d8cdc4" stroke-width="2.5"/><ellipse cx="38" cy="30" rx="4.5" ry="15" fill="#f5b7c2"/>
+    <ellipse cx="62" cy="28" rx="9" ry="22" fill="#fff" stroke="#d8cdc4" stroke-width="2.5"/><ellipse cx="62" cy="30" rx="4.5" ry="15" fill="#f5b7c2"/>
+    <ellipse cx="50" cy="64" rx="27" ry="24" fill="#fff" stroke="#d8cdc4" stroke-width="2.5"/>`,
+    f:`${EYES(42,58,61)}<ellipse cx="50" cy="67" rx="2.7" ry="2" fill="#e8848f"/>${SMILE(50,70.5,6)}${CHEEK(32,68,70)}`},
+  chick:{b:`<ellipse cx="21" cy="62" rx="8" ry="12" transform="rotate(25 21 62)" fill="#ffd66a" stroke="#e2b048" stroke-width="2.2"/>
+    <ellipse cx="79" cy="62" rx="8" ry="12" transform="rotate(-25 79 62)" fill="#ffd66a" stroke="#e2b048" stroke-width="2.2"/>
+    <circle cx="50" cy="57" r="30" fill="#ffe489" stroke="#e2b048" stroke-width="2.5"/>
+    <path d="M46 28 Q44 16 50 14 Q50 21 54 16 Q57 22 52 28" fill="#ffe489" stroke="#e2b048" stroke-width="2.2" stroke-linejoin="round"/>`,
+    f:`${EYES(41,59,53)}<path d="M45 59 L55 59 L50 65Z" fill="#f2a24a" stroke="#e08a32" stroke-width="1.6" stroke-linejoin="round"/>${CHEEK(31,69,62)}`},
+  frog:{b:`<ellipse cx="50" cy="63" rx="35" ry="25" fill="#a6dc84" stroke="#76b259" stroke-width="2.5"/>`,
+    f:`<circle cx="31" cy="40" r="12" fill="#a6dc84" stroke="#76b259" stroke-width="2.5"/>
+    <circle cx="69" cy="40" r="12" fill="#a6dc84" stroke="#76b259" stroke-width="2.5"/>
+    <circle cx="31" cy="40" r="7.5" fill="#fff"/><circle cx="69" cy="40" r="7.5" fill="#fff"/>
+    ${EYES(31,69,41,3.6)}${SMILE(50,66,9)}${CHEEK(26,74,64)}`},
+  mouse:{b:`<circle cx="25" cy="38" r="14" fill="#d6d0d6" stroke="#a79fa8" stroke-width="2.5"/><circle cx="25" cy="38" r="7.5" fill="#f5b7c2"/>
+    <circle cx="75" cy="38" r="14" fill="#d6d0d6" stroke="#a79fa8" stroke-width="2.5"/><circle cx="75" cy="38" r="7.5" fill="#f5b7c2"/>
+    <ellipse cx="50" cy="60" rx="27" ry="25" fill="#e6e1e6" stroke="#a79fa8" stroke-width="2.5"/>`,
+    f:`${EYES(42,58,58)}<ellipse cx="50" cy="64" rx="2.7" ry="2" fill="#e8848f"/>${SMILE(50,67.5,6)}${CHEEK(32,68,67)}`},
+  cow:{b:`<path d="M30 30 Q22 14 30 8 Q30 20 38 26Z" fill="#f3e6c8" stroke="#c9b48a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M70 30 Q78 14 70 8 Q70 20 62 26Z" fill="#f3e6c8" stroke="#c9b48a" stroke-width="2.2" stroke-linejoin="round"/>
+    <ellipse cx="16" cy="44" rx="11" ry="6.5" transform="rotate(-20 16 44)" fill="#fff" stroke="#b9aea6" stroke-width="2.2"/>
+    <ellipse cx="84" cy="44" rx="11" ry="6.5" transform="rotate(20 84 44)" fill="#fff" stroke="#b9aea6" stroke-width="2.2"/>
+    <ellipse cx="50" cy="56" rx="30" ry="29" fill="#fff" stroke="#b9aea6" stroke-width="2.5"/>
+    <path d="M28 38 C34 32 43 35 41 43 C39 48 30 48 27 45Z" fill="#5a5470"/>
+    <path d="M67 54 C72 50 79 54 77 60 C74 64 67 62 67 54Z" fill="#5a5470"/>`,
+    f:`${EYES(40,60,52)}<ellipse cx="50" cy="72" rx="19" ry="12" fill="#f9c3cc"/>
+    <ellipse cx="44" cy="69" rx="2.4" ry="3.2" fill="#d27f90"/><ellipse cx="56" cy="69" rx="2.4" ry="3.2" fill="#d27f90"/>
+    ${SMILE(50,76,5)}${CHEEK(28,72,64)}`},
+  pig:{b:`<path d="M24 40 Q18 20 28 18 Q36 22 40 32Z" fill="#f4a8ae" stroke="#d98a92" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M76 40 Q82 20 72 18 Q64 22 60 32Z" fill="#f4a8ae" stroke="#d98a92" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="50" cy="58" r="30" fill="#f9c6c4" stroke="#df9fa0" stroke-width="2.5"/>`,
+    f:`${EYES(40,60,51)}
+    <ellipse cx="50" cy="65" rx="11" ry="8" fill="#f3a2ab" stroke="#d98a92" stroke-width="2"/>
+    <ellipse cx="46" cy="65" rx="2" ry="2.8" fill="#c96b78"/><ellipse cx="54" cy="65" rx="2" ry="2.8" fill="#c96b78"/>
+    ${SMILE(50,76,5)}${CHEEK(30,70,63)}`},
+  penguin:{b:`<ellipse cx="20" cy="62" rx="7" ry="15" transform="rotate(18 20 62)" fill="#56607d" stroke="#3d4560" stroke-width="2"/>
+    <ellipse cx="80" cy="62" rx="7" ry="15" transform="rotate(-18 80 62)" fill="#56607d" stroke="#3d4560" stroke-width="2"/>
+    <ellipse cx="50" cy="56" rx="30" ry="33" fill="#56607d" stroke="#3d4560" stroke-width="2.5"/>`,
+    f:`<path d="M50 40 C34 34 26 48 30 62 C32 78 42 86 50 86 C58 86 68 78 70 62 C74 48 66 34 50 40Z" fill="#fff"/>
+    ${EYES(41,59,52)}<path d="M44 58 L56 58 L50 65Z" fill="#f2a24a" stroke="#e08a32" stroke-width="1.6" stroke-linejoin="round"/>${CHEEK(33,67,62)}`},
+  fox:{b:`<path d="M18 46 L22 12 L44 30Z" fill="#f2a15a" stroke="#c9773a" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 38 L26 20 L37 31Z" fill="#fff1e0"/>
+    <path d="M82 46 L78 12 L56 30Z" fill="#f2a15a" stroke="#c9773a" stroke-width="2.4" stroke-linejoin="round"/><path d="M76 38 L74 20 L63 31Z" fill="#fff1e0"/>
+    <path d="M14 54 C14 34 30 26 50 26 C70 26 86 34 86 54 C86 74 68 88 50 88 C32 88 14 74 14 54Z" fill="#f2a15a" stroke="#c9773a" stroke-width="2.5"/>`,
+    f:`<path d="M28 64 C34 56 44 58 50 66 C56 58 66 56 72 64 C68 80 58 88 50 88 C42 88 32 80 28 64Z" fill="#fff8ee"/>
+    ${EYES(39,61,52)}<ellipse cx="50" cy="66" rx="4" ry="3" fill="#4b4566"/>${SMILE(50,72,4)}${CHEEK(27,73,61)}`},
+  bear:{b:`<circle cx="25" cy="32" r="12" fill="#c9915e" stroke="#9a6a44" stroke-width="2.5"/><circle cx="25" cy="32" r="6" fill="#f0c9a0"/>
+    <circle cx="75" cy="32" r="12" fill="#c9915e" stroke="#9a6a44" stroke-width="2.5"/><circle cx="75" cy="32" r="6" fill="#f0c9a0"/>
+    <circle cx="50" cy="58" r="31" fill="#c9915e" stroke="#9a6a44" stroke-width="2.5"/>`,
+    f:`<ellipse cx="50" cy="69" rx="14" ry="10.5" fill="#f3dcc0"/>
+    ${EYES(39,61,52)}<ellipse cx="50" cy="64" rx="4.5" ry="3.2" fill="#5a3e2e"/>${SMILE(50,71,4)}${CHEEK(28,72,62)}`},
+  cat:{b:`<path d="M18 46 L20 16 L42 32Z" fill="#d9d5df" stroke="#9893a3" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 39 L25 24 L36 33Z" fill="#f5b7c2"/>
+    <path d="M82 46 L80 16 L58 32Z" fill="#d9d5df" stroke="#9893a3" stroke-width="2.4" stroke-linejoin="round"/><path d="M76 39 L75 24 L64 33Z" fill="#f5b7c2"/>
+    <ellipse cx="50" cy="60" rx="34" ry="27" fill="#d9d5df" stroke="#9893a3" stroke-width="2.5"/>
+    <path d="M14 62 h12 M15 68 l11 -2" stroke="#9893a3" stroke-width="2" stroke-linecap="round"/>`,
+    f:`<path d="M44 36 v7 M50 34 v8 M56 36 v7" stroke="#aaa4b6" stroke-width="3" stroke-linecap="round"/>
+    ${EYES(39,61,57)}<path d="M47 62 L53 62 L50 65Z" fill="#e8848f"/>
+    <path d="M44 67 q3 3 6 0 q3 3 6 0" fill="none" stroke="#4b4566" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M86 62 h-12 M85 68 l-11 -2" stroke="#9893a3" stroke-width="2" stroke-linecap="round"/>
+    ${CHEEK(30,70,65)}`}
+};
+/* 不要框線：有塗色的形狀把描邊拿掉（嘴巴、鬍鬚這類線條保留） */
+const NOLINE = str=>str.replace(/<(ellipse|circle|path|rect)\b([^>]*)>/g,(m,t,at)=>{
+  const f=at.match(/fill="([^"]*)"/);
+  if(!f||f[1]==='none') return m;
+  return '<'+t+at.replace(/\s(stroke|stroke-width|stroke-linejoin)="[^"]*"/g,'')+'>';
+});
+const ANI = {}, ANI_SIDE = {};
+for(const k in ANI0){
+  ANI[k]=NOLINE(ANI0[k].b+ANI0[k].f);
+  /* 臉轉向右邊（跑步的方向）：五官往右移、稍微變窄 */
+  ANI_SIDE[k]=NOLINE(ANI0[k].b)+`<g transform="translate(61 1) scale(.86 1) translate(-50 0)">${NOLINE(ANI0[k].f)}</g>`;
+}
+const KINDS = Object.keys(ANI);
+const NAME = {rabbit:'兔兔',chick:'小雞',frog:'青蛙',mouse:'鼠鼠',cow:'乳牛',pig:'小豬',penguin:'企鵝',fox:'狐狸',bear:'熊熊',cat:'貓咪'};
+const LIMB = {rabbit:['#ffffff','#d8cdc4'],chick:['#ffd66a','#e2b048'],frog:['#a6dc84','#76b259'],mouse:['#e6e1e6','#a79fa8'],cow:['#ffffff','#b9aea6'],
+  pig:['#f9c6c4','#df9fa0'],penguin:['#56607d','#3d4560'],fox:['#f2a15a','#c9773a'],bear:['#c9915e','#9a6a44'],cat:['#d9d5df','#9893a3']};
+function shade(h,k=.14){ const n=[1,3,5].map(i=>parseInt(h.substr(i,2),16)); return '#'+n.map(v=>Math.round(v*(1-k)).toString(16).padStart(2,'0')).join(''); }
+const head = k=>`<svg viewBox="-1 4 102 92">${DEFS}<g transform="translate(-5 0) scale(1.1 1)">${ANI[k]}</g></svg>`;
+
+/* 跑者：原點在腳底中間；la/lf 腳角度、ab/af 手角度（負的是往前） */
+/* 小雞和企鵝沒有身體：圓圓的身體就是頭，直接長出小腳 */
+const ROUND = {chick:'#f2a24a',penguin:'#f2a24a'};
+function runnerArt(kind,jc,num,a={}){
+  const [lc,ld]=LIMB[kind];
+  const face=a.side?ANI_SIDE[kind]:ANI[kind];
+  const limb=(cls,x,y,len,w,ang,col,end,dk)=>`<g class="${cls}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y}) rotate(${ang||0})">
+    <path d="M0 0 V${len}" stroke="${col}" stroke-width="${w+1.6}" stroke-linecap="round"/>
+    ${end==='shoe'?`<path d="M-3.6 ${len-1.5} Q-4 ${len+4} 1 ${len+4} H6.5 Q9.5 ${len+4} 8.5 ${len+1.2} Q7 ${len-2} 2 ${len-1.8}Z" fill="#6a5f86"/><path d="M-3.4 ${len+3.6} H7.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="0.5" cy="${len-.6}" rx="1.6" ry="1" fill="#fff" opacity=".6"/>`:''}
+    ${end==='paw'?`<circle cx="0" cy="${len+.5}" r="3.8" fill="${col}"/>`:''}
+    ${end==='bird'?`<path d="M-2 ${len} H8 Q9.5 ${len+2.8} 7 ${len+3.4} H-2.4 Q-4 ${len+2.2} -2 ${len}Z" fill="${col}"/>`:''}</g>`;
+  if(ROUND[kind]){
+    const fc=ROUND[kind], fd='#d9822e';
+    return limb('lb',-5,-10,8,3.4,a.lb,shade(fc,.08),'bird',fd)+limb('lf',5,-10,8,3.4,a.lf,fc,'bird',fd)+
+      `<g transform="translate(-42.9 -75) scale(.858 .78)">${face}</g>
+       <rect x="-7.5" y="-21" width="15" height="11" rx="3.5" fill="${jc[0]}"/>
+       <text x="0" y="-12.4" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#fff" font-family="sans-serif">${num}</text>`;
+  }
+  return limb('lb',-3.5,-11,9,5,a.lb,shade(lc),'shoe')+limb('ab',-3,-26,10,4.2,a.ab,shade(lc),'paw')+limb('lf',3.5,-11,9,5,a.lf,lc,'shoe')+
+    `<path d="M-11 -15 L11 -15 L11.5 -8 Q6 -6 1.5 -9 Q0 -8 -1.5 -9 Q-6 -6 -11.5 -8Z" fill="${jc[1]}"/>
+     <path d="M-12.5 -12.5 C-14.5 -22 -11 -32 0 -32 C11 -32 14.5 -22 12.5 -12.5 Q0 -9.5 -12.5 -12.5Z" fill="${jc[0]}"/>
+     <path d="M-11.6 -15 Q0 -12 11.6 -15" fill="none" stroke="#fff" stroke-width="1.8" opacity=".85"/>
+     <rect x="-6" y="-25" width="12" height="9.5" rx="2.8" fill="#fff"/>
+     <text x="0" y="-17.6" text-anchor="middle" font-size="8" font-weight="bold" fill="${jc[1]}" font-family="sans-serif">${num}</text>
+     <ellipse cx="0" cy="-30.5" rx="11" ry="3" fill="#000" opacity=".08"/>`+
+    `<g transform="translate(-41.8 -94) scale(.836 .76)">${face}</g>`+
+    limb('af',4,-26,10,4.2,a.af,lc,'paw');
+}
+
+/* 獎盃：上面寫秒數 */
+function trophy(m,t){
+  const [c,d,l]=MEDAL[m];
+  return `<path d="M13 13 C1 13 2 33 16 35 M47 13 C59 13 58 33 44 35" fill="none" stroke="${d}" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M11 6 H49 V20 C49 37 40 45 30 45 C20 45 11 37 11 20Z" fill="${c}" stroke="${d}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M17 11 V22 C17 30 21 35 25 38" fill="none" stroke="${l}" stroke-width="3.2" stroke-linecap="round" opacity=".9"/>
+    <path d="${starD(32,23,8,3.6)}" fill="${l}" stroke="${d}" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="26" y="44" width="8" height="8" fill="${d}"/><rect x="19" y="50" width="22" height="5" rx="2.5" fill="${c}" stroke="${d}" stroke-width="2"/>
+    <rect x="5" y="55" width="50" height="23" rx="5" fill="#8a5d3b"/><rect x="8" y="58" width="44" height="17" rx="3" fill="#fff6dc"/>
+    ${t==null?'':`<text x="30" y="71" text-anchor="middle" font-size="11" font-weight="bold" fill="#5f4b45" font-family="sans-serif">${fmt(t)}秒</text>`}`;
+}
+const trophySVG=(m,t)=>`<svg viewBox="0 0 60 80">${trophy(m,t)}</svg>`;
+function starD(cx,cy,R,r){ let d=''; for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rr=i%2?r:R; d+=(i?'L':'M')+(cx+Math.cos(a)*rr).toFixed(2)+' '+(cy+Math.sin(a)*rr).toFixed(2)+' '; } return d+'Z'; }
+const fmt=t=>t.toFixed(2);
+const FOOT=`<path d="M15 46 C7 46 5 38 7 30 C9 22 9 17 15 15 C22 13 28 19 27 27 C26 35 23 46 15 46Z" fill="currentColor"/>
+  <ellipse cx="24.5" cy="8.5" rx="4.4" ry="5" fill="currentColor"/><circle cx="17" cy="6" r="3.3" fill="currentColor"/>
+  <circle cx="11" cy="7.5" r="2.9" fill="currentColor"/><circle cx="6.2" cy="11" r="2.5" fill="currentColor"/><circle cx="3.6" cy="16.5" r="2.1" fill="currentColor"/>`;
+$('icL').innerHTML=FOOT; $('icR').innerHTML=`<g transform="translate(40 0) scale(-1 1)">${FOOT}</g>`;
+
+/* ================= SVG 工具 ================= */
+function node(tag,attrs={},html){ const n=document.createElementNS(NS,tag); for(const k in attrs) n.setAttribute(k,attrs[k]); if(html!=null) n.innerHTML=html; return n; }
+let seed=11; const srnd=()=>{ seed=(seed*9301+49297)%233280; return seed/233280; };
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ================= 畫面大小：場景不變形，多的地方給背景 ================= */
+const world=$('world');
+let VIEW={x:0,y:0,w:360,h:640};
+function layout(){
+  const W=window.innerWidth, H=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  const cs=getComputedStyle($('probe'));
+  const st=parseFloat(cs.paddingTop)||0, sb=parseFloat(cs.paddingBottom)||0;
+  const s=Math.min(W/360,(H-st-sb)/640);
+  const ox=(W-360*s)/2, oy=st+((H-st-sb)-640*s)/2;
+  const r=document.documentElement.style;
+  r.setProperty('--s',s); r.setProperty('--ox',ox+'px'); r.setProperty('--oy',oy+'px');
+  VIEW={x:-ox/s,y:-oy/s,w:W/s,h:H/s};
+  world.setAttribute('viewBox',`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`);
+  buildTiles();
+  window.scrollTo(0,0);
+}
+
+/* ================= 背景 ================= */
+function buildBG(){
+  $('bg').innerHTML=`<rect x="-6000" y="-6000" width="12360" height="6300" fill="url(#skyG)"/>
+    <circle cx="300" cy="44" r="34" fill="#fff8e0" opacity=".6"/><circle cx="300" cy="44" r="21" fill="#fff3c4"/>`;
+  // 跑道（橫向無限長）
+  let t=`<rect x="-6000" y="276" width="12360" height="10" fill="#9fd08a"/>
+    <rect x="-6000" y="284" width="12360" height="6" fill="#fff"/>
+    <rect x="-6000" y="290" width="12360" height="242" fill="#e98a5f"/>
+    <rect x="-6000" y="290" width="12360" height="5" fill="#d9774c" opacity=".5"/>`;
+  for(let i=0;i<=NL;i++) t+=`<rect x="-6000" y="${LANE_TOP+i*LANE_H-1.2}" width="12360" height="2.6" fill="#fff" opacity=".92"/>`;
+  t+=`<rect x="-6000" y="532" width="12360" height="6" fill="#fff"/>
+    <rect x="-6000" y="538" width="12360" height="6000" fill="#a8d88a"/>`;
+  for(let y=556;y<1600;y+=44) t+=`<rect x="-6000" y="${y}" width="12360" height="22" fill="#b4e098"/>`;
+  $('track').innerHTML=t;
+}
+/* 遠景：學校、樹、雲（一格 720 寬，重複） */
+function farTile(){
+  let s='';
+  [[60,34,1],[330,58,.8],[560,26,1.1]].forEach(([x,y,k])=>s+=`<g transform="translate(${x} ${y}) scale(${k})" fill="#fff" opacity=".92"><ellipse rx="34" ry="12"/><ellipse cx="-14" cy="-8" rx="16" ry="12"/><ellipse cx="10" cy="-12" rx="18" ry="14"/></g>`);
+  s+=`<path d="M-40 200 Q80 120 200 170 Q330 110 470 160 Q600 120 760 190 V220 H-40Z" fill="#cbe8c3"/>`;
+  // 學校
+  s+=`<rect x="200" y="78" width="320" height="130" rx="4" fill="#fff3df" stroke="#e3cfae" stroke-width="3"/>
+    <rect x="194" y="70" width="332" height="12" rx="4" fill="#e8a07a"/>
+    <rect x="334" y="34" width="52" height="42" fill="#fff3df" stroke="#e3cfae" stroke-width="3"/>
+    <path d="M326 38 L360 12 L394 38Z" fill="#e8a07a" stroke="#cf7f58" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="360" cy="56" r="13" fill="#fff" stroke="#cf7f58" stroke-width="3"/><path d="M360 56 V48 M360 56 H366" stroke="#5f4b45" stroke-width="2.4" stroke-linecap="round"/>`;
+  for(let r=0;r<2;r++) for(let c=0;c<8;c++) s+=`<rect x="${214+c*38}" y="${92+r*32}" width="24" height="18" rx="3" fill="#bfe3f5" stroke="#9cc9e2" stroke-width="2"/>`;
+  const tree=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-22" width="8" height="24" rx="3" fill="#9a6a44"/><circle cx="0" cy="-36" r="20" fill="#7cc36a"/><circle cx="-13" cy="-26" r="13" fill="#6fb85e"/><circle cx="13" cy="-27" r="14" fill="#8ccf78"/></g>`;
+  s+=tree(70,180,1.2)+tree(130,190,1)+tree(600,184,1.15)+tree(668,192,.95)+tree(180,196,.8);
+  return s;
+}
+/* 看台：運動會帳篷與加油的動物（一格 720 寬，重複） */
+function fanSVG(x,y,c,ear,delay){
+  const ink='#4b4566';
+  let e='';
+  if(ear==='r') e=`<circle cx="-8" cy="-8" r="4.5" fill="${c}"/><circle cx="8" cy="-8" r="4.5" fill="${c}"/>`;
+  if(ear==='p') e=`<path d="M-10 -3 L-8 -14 L-2 -8Z M10 -3 L8 -14 L2 -8Z" fill="${c}"/>`;
+  if(ear==='l') e=`<ellipse cx="-4" cy="-14" rx="3" ry="8" fill="${c}"/><ellipse cx="4" cy="-14" rx="3" ry="8" fill="${c}"/>`;
+  const shirt=['#5aa9d6','#e8553f','#8cc66a','#eab33f','#b08cf0','#f48fa8'][Math.floor(srnd()*6)];
+  const arm=srnd()<.45?`<path d="M-9 8 L-15 -6 M9 8 L15 -6" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`:'';
+  return `<g transform="translate(${x} ${y})"><g class="fan" style="animation-delay:-${delay.toFixed(2)}s">${arm}
+    <rect x="-10" y="6" width="20" height="16" rx="7" fill="${shirt}"/>${e}<circle r="10" fill="${c}"/>
+    <circle cx="-3.5" cy="-1" r="1.6" fill="${ink}"/><circle cx="3.5" cy="-1" r="1.6" fill="${ink}"/>
+    <ellipse cx="-6.5" cy="3" rx="2" ry="1.3" fill="#f7a9a0"/><ellipse cx="6.5" cy="3" rx="2" ry="1.3" fill="#f7a9a0"/></g></g>`;
+}
+function standTile(){
+  seed=11;
+  const FC=['#fff','#ffe489','#c9915e','#d9d5df','#f9c6c4','#f2a15a','#a6dc84','#e6e1e6'];
+  const EARS=['r','p','l','n'];
+  let s='';
+  // 萬國旗
+  const flags=['#e8553f','#ffd45a','#5aa9d6','#8cc66a','#b08cf0','#f48fa8'];
+  s+=`<rect x="-2" y="92" width="4" height="196" fill="#b8bfc9"/><rect x="358" y="92" width="4" height="196" fill="#b8bfc9"/>`;
+  [[0,360],[360,720]].forEach(([a,b])=>{
+    s+=`<path d="M${a} 98 Q${(a+b)/2} 132 ${b} 98" fill="none" stroke="#8a7a70" stroke-width="1.5"/>`;
+    for(let i=1;i<15;i++){ const t=i/15, x=a+(b-a)*t, y=98+2*(1-t)*t*34; s+=`<path d="M${x-6} ${y} L${x+6} ${y} L${x} ${y+12}Z" fill="${flags[i%6]}"/>`; }
+  });
+  // 兩頂帳篷
+  [[0,'#5aa9d6'],[360,'#e8553f']].forEach(([x0,c],ti)=>{
+    s+=`<rect x="${x0+14}" y="150" width="5" height="138" fill="#c9cfd8"/><rect x="${x0+341}" y="150" width="5" height="138" fill="#c9cfd8"/>
+      <rect x="${x0+16}" y="180" width="328" height="108" fill="#000" opacity=".05"/>`;
+    const n=10;
+    for(let k=0;k<n;k++){
+      const b0=x0+6+348*k/n, b1=x0+6+348*(k+1)/n, t0=x0+44+272*k/n, t1=x0+44+272*(k+1)/n;
+      s+=`<path d="M${b0} 180 L${t0} 148 L${t1} 148 L${b1} 180Z" fill="${k%2?'#fff':c}"/>`;
+    }
+    s+=`<path d="M${x0+44} 148 H${x0+316}" stroke="${shade(c,.2)}" stroke-width="3" stroke-linecap="round"/>`;
+    for(let k=0;k<12;k++){ const x=x0+6+29*k; s+=`<path d="M${x} 179 h29 v4 a14.5 8 0 0 1 -29 0Z" fill="${k%2?c:'#fff'}" stroke="${shade(c,.15)}" stroke-width="1"/>`; }
+    // 後排
+    s+=`<rect x="${x0+22}" y="238" width="316" height="8" rx="3" fill="#9cc9e2"/>`;
+    for(let k=0;k<10;k++) s+=fanSVG(x0+40+k*31+(srnd()-.5)*6,224,FC[Math.floor(srnd()*8)],EARS[Math.floor(srnd()*4)],srnd());
+    // 前排
+    s+=`<rect x="${x0+22}" y="266" width="316" height="8" rx="3" fill="#7fb3d6"/>`;
+    for(let k=0;k<9;k++) s+=fanSVG(x0+54+k*31+(srnd()-.5)*6,252,FC[Math.floor(srnd()*8)],EARS[Math.floor(srnd()*4)],srnd());
+    // 前面的加油牌
+    s+=`<rect x="${x0+20}" y="268" width="320" height="18" rx="4" fill="#fffaf3" stroke="${c}" stroke-width="2.5"/>`;
+    ['加油','衝啊','加油'].forEach((w,i)=>s+=`<text x="${x0+70+i*110}" y="282" text-anchor="middle" font-size="12" font-weight="bold" fill="${c}" letter-spacing="3" font-family="sans-serif">${w}</text>`);
+  });
+  return s;
+}
+let FAR='', STAND='';
+const TILE=720;
+function buildTiles(){
+  if(!FAR){ FAR=farTile(); STAND=standTile(); }
+  const n=Math.ceil(VIEW.w/TILE)+3, k0=Math.floor(VIEW.x/TILE)-1;
+  let f='', s='';
+  for(let k=k0;k<k0+n;k++){ f+=`<g transform="translate(${k*TILE} 0)">${FAR}</g>`; s+=`<g transform="translate(${k*TILE} 0)">${STAND}</g>`; }
+  $('far').innerHTML=`<g id="farIn">${f}</g>`;
+  $('stand').innerHTML=`<g id="standIn">${s}</g>`;
+}
+
+/* ================= 跑道上的東西 ================= */
+let HX=[], lanesG=[], hurdles=[];
+function hurdleSVG(){
+  return `<ellipse cx="0" cy="1" rx="16" ry="3" fill="rgba(120,60,30,.18)"/>
+    <path d="M-12 0 V-24 M12 0 V-24" stroke="#b8bfc9" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M-17 0 H-7 M7 0 H17" stroke="#8a90a6" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="-16" y="-30" width="32" height="8" rx="2.5" fill="#fff" stroke="#c4402f" stroke-width="1.8"/>
+    <path d="M-11 -30 h6 v8 h-6Z M1 -30 h6 v8 h-6Z" fill="#e8553f"/>`;
+}
+function buildTrack(){
+  const o=$('trackObj'); let s='';
+  // 每 5 公尺的刻度、每 20 公尺的牌子
+  for(let m=-20;m<=FIN+40;m+=5){
+    const x=m*PX;
+    s+=`<rect x="${x-1}" y="290" width="2.4" height="${m%10?5:9}" fill="#fff" opacity=".85"/>`;
+    if(m>0&&m<FIN&&m%20===0) s+=`<rect x="${x-17}" y="262" width="34" height="18" rx="5" fill="#fff" stroke="#d9774c" stroke-width="2"/><text x="${x}" y="275" text-anchor="middle" font-size="11" font-weight="bold" fill="#d9603a" font-family="sans-serif">${m}m</text>`;
+  }
+  // 起點
+  s+=`<rect x="-2.5" y="290" width="5" height="242" fill="#fff"/>`;
+  for(let i=0;i<NL;i++) s+=`<text x="-34" y="${LANE_TOP+i*LANE_H+31}" text-anchor="middle" font-size="20" font-weight="bold" fill="#fff" opacity=".9" font-family="sans-serif">${NL-i}</text>`;
+  s+=`<rect x="-40" y="250" width="44" height="22" rx="6" fill="#5aa9d6"/><text x="-18" y="266" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff" letter-spacing="2" font-family="sans-serif">起點</text>`;
+  // 終點
+  const fx=FIN*PX;
+  for(let y=290;y<532;y+=8) s+=`<rect x="${fx-6}" y="${y}" width="6" height="8" fill="${((y-290)/8)%2?'#4b4566':'#fff'}"/><rect x="${fx}" y="${y}" width="6" height="8" fill="${((y-290)/8)%2?'#fff':'#4b4566'}"/>`;
+  s+=`<rect x="${fx-2}" y="200" width="5" height="90" fill="#b8bfc9"/>
+    <rect x="${fx-34}" y="208" width="68" height="28" rx="8" fill="#e8553f" stroke="#fff" stroke-width="3"/>
+    <text x="${fx}" y="228" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff" letter-spacing="4" font-family="sans-serif">終點</text>`;
+  o.innerHTML=s;
+
+  // 每條跑道一層：跨欄在下、選手在上；後面的跑道先畫
+  const L=$('lanes'); L.innerHTML=''; lanesG=[]; hurdles=[];
+  for(let i=0;i<NL;i++){
+    const g=node('g'); L.appendChild(g); lanesG.push(g);
+    hurdles.push(HX.map(h=>{
+      const outer=node('g',{transform:`translate(${(h*PX).toFixed(1)} ${footY(i)-2})`});
+      const inner=node('g',{},hurdleSVG()); outer.appendChild(inner); g.appendChild(outer);
+      return {inner,fall:0,down:false};
+    }));
+  }
+}
+function makeHurdles(){
+  HX=[]; let m=14+Math.random()*4;
+  while(m<FIN-8){ HX.push(+m.toFixed(1)); m+=10+Math.random()*6; }
+}
+
+/* ================= 選手 ================= */
+let runners=[], player=null;
+function makeRunner(kind,lane,isP){
+  const jc=JERSEY[lane], num=NL-lane;
+  const g=node('g');
+  g.innerHTML=`<ellipse cx="0" cy="1" rx="16" ry="4" fill="rgba(120,60,30,.2)" class="sh"/>
+    <g class="bd"><g transform="scale(${RS})">${runnerArt(kind,jc,num,{side:1})}</g>
+    ${isP?`<g class="me"><path d="M-6 -96 L6 -96 L0 -89Z" fill="#e8553f"/><rect x="-15" y="-114" width="30" height="19" rx="9.5" fill="#e8553f" stroke="#fff" stroke-width="2.5"/><text x="0" y="-100" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff" font-family="sans-serif">你</text></g>`:''}</g>
+    <g class="dz" style="display:none"></g>`;
+  lanesG[lane].appendChild(g);
+  const r={kind,lane,isP,g,x:0,v:0,air:0,stun:0,rot:0,ph:Math.random()*6,nh:0,decided:false,finished:false,ft:null,
+    lastFoot:null,lock:0,stride:0,strideT:0,ang:{lb:0,lf:0,ab:0,af:0},dust:0,
+    bd:g.querySelector('.bd'),dz:g.querySelector('.dz'),me:g.querySelector('.me'),
+    el:{lb:g.querySelector('.lb'),lf:g.querySelector('.lf'),ab:g.querySelector('.ab'),af:g.querySelector('.af')}};
+  r.base={}; for(const k in r.el){ const e=r.el[k]; if(e) r.base[k]=[+e.dataset.x,+e.dataset.y]; else delete r.el[k]; }
+  for(let i=0;i<3;i++) r.dz.appendChild(node('path',{d:starD(0,0,6,2.8),fill:'#ffd45a',stroke:'#d9a22a','stroke-width':'1.4'}));
+  return r;
+}
+let myKind=load('pick','rabbit');
+function setupRace(){
+  makeHurdles(); buildTrack();
+  const others=shuffle(KINDS.filter(k=>k!==myKind)).slice(0,NL-1);
+  const speeds=shuffle([6.0,6.8,7.5,8.3]);
+  runners=[];
+  for(let i=0;i<NL;i++){
+    const isP=i===P_LANE;
+    const r=makeRunner(isP?myKind:others[i],i,isP);
+    if(!isP){
+      r.vmax=speeds[i]+(Math.random()-.5)*.6; r.skill=.86+Math.random()*.1; r.react=.08+Math.random()*.2;
+      r.f=.8+Math.random()*1.4; r.jo=(Math.random()-.5)*.6;
+    }
+    runners.push(r);
+  }
+  player=runners[P_LANE];
+  buildMini();
+}
+
+/* ================= 動作 ================= */
+const jumpH=r=>r.air>0?JH*Math.sin(Math.PI*(1-r.air/JT)):0;
+function startJump(r){ r.air=JT; }
+function crash(r,hi){
+  r.stun=r.isP?1.0:.8; r.v=0; r.air=0;
+  const h=hurdles[r.lane][hi]; if(h) h.down=true;
+  if(r.isP) showToast('跌倒了！快站起來',true);
+}
+function foot(side){
+  press(side==='L'?'bL':'bR');
+  if(mode!=='race') return;
+  const p=player;
+  if(p.finished||p.stun>0||p.lock>0||p.air>0) return;
+  if(p.lastFoot===side){ p.v*=.5; p.lock=.22; p.lastFoot=null; p.stride=0; showToast('左右腳要輪流按喔',true); return; }
+  p.lastFoot=side; p.v=Math.min(VMAX,p.v+TAP_A); p.stride=side==='L'?1:-1; p.strideT=.32;
+}
+function jump(){
+  press('bJ');
+  if(mode!=='race') return;
+  const p=player;
+  if(p.finished||p.stun>0||p.air>0) return;
+  startJump(p);
+}
+function press(id){ const b=$(id); b.classList.add('down'); setTimeout(()=>b.classList.remove('down'),90); }
+
+/* ================= 比賽流程 ================= */
+let mode='title', prevMode='title', raceT=0, cdIdx=0, cdT=0, cdHide=0, finT=0;
+const CD=[['預備',.9],['3',.75],['2',.75],['1',.75],['跑！',.7]];
+
+function startGame(){
+  closeModals();
+  setupRace();
+  $('lanes').style.display=''; $('trackObj').style.display='';
+  mode='count'; raceT=0; cdIdx=0; cdT=CD[0][1]; showCD(CD[0][0]);
+  $('timeNum').textContent='0.00'; $('rankNum').textContent='-';
+  updateNext();
+  show('sGame');
+}
+function showCD(t){
+  const c=$('cd'); c.innerHTML=`<div class="${t.length>1?'small':''}">${t}</div>`; c.classList.add('on');
+}
+function stepCount(dt){
+  cdT-=dt;
+  if(cdT<=0){
+    cdIdx++;
+    showCD(CD[cdIdx][0]); cdT=CD[cdIdx][1];
+    if(cdIdx===CD.length-1){ mode='race'; raceT=0; cdHide=CD[cdIdx][1]; }
+  }
+}
+function stepRace(dt){
+  raceT+=dt;
+  if(cdHide>0){ cdHide-=dt; if(cdHide<=0) $('cd').classList.remove('on'); }
+  runners.forEach(r=>{
+    if(r.lock>0) r.lock-=dt;
+    if(r.strideT>0) r.strideT-=dt;
+    if(r.stun>0){ r.stun-=dt; r.v=0; }
+    else if(r.finished){ r.v*=Math.exp(-2.4*dt); }
+    else if(r.isP){ if(r.air<=0) r.v*=Math.exp(-DECAY*dt); }
+    else if(raceT>r.react){
+      const vt=r.vmax*(1+.035*Math.sin(raceT*r.f+r.ph));
+      if(r.air<=0) r.v+=(vt-r.v)*Math.min(1,dt*1.5);
+      const h=HX[r.nh];
+      if(h!==undefined && r.air<=0 && !r.decided && r.v>1 && h-r.x < r.v*JT*.5+r.jo){
+        r.decided=true; if(Math.random()<r.skill) startJump(r);
+      }
+    }
+    r.x+=r.v*dt;
+    if(r.air>0){ r.air-=dt; if(r.air<0) r.air=0; }
+    while(HX[r.nh]!==undefined && r.x>=HX[r.nh]){
+      if(jumpH(r)<JH*.35 && !r.finished){ r.x=HX[r.nh]; crash(r,r.nh); }
+      r.nh++; r.decided=false;
+    }
+    if(!r.finished && r.x>=FIN){
+      r.finished=true; r.ft=raceT-Math.min(dt,(r.x-FIN)/Math.max(r.v,.1));
+      if(r.isP) playerFinish();
+    }
+  });
+  if(mode==='race' && raceT>=TLIMIT){ endRace(); return; }
+  if(mode==='finish'){
+    finT+=dt;
+    const allDone=runners.every(r=>r.finished);
+    if(finT>1.6 && (allDone||finT>3)) endRace();
+  }
+}
+function playerFinish(){
+  mode='finish'; finT=0;
+  showToast(`抵達終點！${fmt(player.ft)} 秒`);
+  $('bL').classList.remove('next'); $('bR').classList.remove('next');
+}
+function results(){
+  return runners.map(r=>{
+    let t=r.ft;
+    if(t==null) t=r.isP?Infinity:raceT+(FIN-r.x)/Math.max(r.v,r.vmax*.9,3);
+    return {r,t};
+  }).sort((a,b)=>a.t-b.t);
+}
+function liveRank(){
+  const s=runners.slice().sort((a,b)=>{
+    if(a.finished&&b.finished) return a.ft-b.ft;
+    if(a.finished!==b.finished) return a.finished?-1:1;
+    return b.x-a.x;
+  });
+  return s.indexOf(player)+1;
+}
+
+/* ================= 每一格的動畫 ================= */
+function animRunner(r,dt){
+  const jh=jumpH(r);
+  let tgt;
+  if(r.stun>0) tgt={lb:-20,lf:20,ab:-60,af:-70};
+  else if(r.air>0) tgt={lb:-55,lf:-20,ab:-110,af:-40};
+  else if(r.isP){
+    if(r.strideT>0){ const s=r.stride; tgt={lf:-34*s,lb:30*s,af:28*s,ab:-28*s}; }
+    else if(r.v>3){ r.ph+=r.v*dt*1.6; const s=Math.sin(r.ph); tgt={lf:-24*s,lb:24*s,af:20*s,ab:-20*s}; }
+    else tgt={lb:0,lf:0,ab:6,af:-6};
+  }else{
+    if(r.v>.4){ r.ph+=r.v*dt*1.9; const s=Math.sin(r.ph); tgt={lf:-32*s,lb:32*s,af:28*s,ab:-28*s}; }
+    else tgt={lb:0,lf:0,ab:6,af:-6};
+  }
+  const k=Math.min(1,dt*22);
+  for(const p in tgt){ if(!r.el[p]) continue; r.ang[p]+=(tgt[p]-r.ang[p])*k; const [bx,by]=r.base[p]; r.el[p].setAttribute('transform',`translate(${bx} ${by}) rotate(${r.ang[p].toFixed(1)})`); }
+  r.rot+=((r.stun>0?78:0)-r.rot)*Math.min(1,dt*(r.stun>0?16:9));
+  const bob=(r.v>2&&r.air<=0&&r.stun<=0)?-Math.abs(Math.sin(r.ph))*2.2:0;
+  r.g.setAttribute('transform',`translate(${(r.x*PX).toFixed(1)} ${footY(r.lane)})`);
+  r.bd.setAttribute('transform',`translate(0 ${(-jh+bob).toFixed(1)}) rotate(${r.rot.toFixed(1)})`);
+  r.g.querySelector('.sh').setAttribute('rx',(16-jh*.15).toFixed(1));
+  if(r.me) r.me.style.display=r.stun>0?'none':'';
+  // 頭昏的星星
+  if(r.stun>0){
+    r.dz.style.display='';
+    [...r.dz.children].forEach((s,i)=>{ const a=T*7+i*Math.PI*2/3; s.setAttribute('transform',`translate(${(46+Math.cos(a)*14).toFixed(1)} ${(-24+Math.sin(a)*5).toFixed(1)})`); });
+  }else r.dz.style.display='none';
+  // 腳下的灰塵
+  if((mode==='race'||mode==='finish') && r.v>4 && r.air<=0 && r.stun<=0){
+    r.dust-=dt;
+    if(r.dust<=0){ r.dust=.09; puff(r); }
+  }
+}
+let puffs=[];
+function puff(r){
+  const c=node('circle',{cx:(r.x*PX-8).toFixed(1),cy:footY(r.lane)-2,r:3,fill:'#f7d6c2',opacity:.9});
+  lanesG[r.lane].insertBefore(c,r.g);
+  puffs.push({c,t:0,x:r.x*PX-8,y:footY(r.lane)-2});
+}
+function stepPuffs(dt){
+  puffs=puffs.filter(p=>{
+    p.t+=dt; const k=p.t/.45;
+    if(k>=1){ p.c.remove(); return false; }
+    p.c.setAttribute('r',(3+k*6).toFixed(1)); p.c.setAttribute('cx',(p.x-k*10).toFixed(1)); p.c.setAttribute('cy',(p.y-k*5).toFixed(1));
+    p.c.setAttribute('opacity',(.85*(1-k)).toFixed(2));
+    return true;
+  });
+}
+function stepHurdles(dt){
+  hurdles.forEach(l=>l.forEach(h=>{
+    if(h.down&&h.fall<1){ h.fall=Math.min(1,h.fall+dt*6); h.inner.setAttribute('transform',`rotate(${(h.fall*82).toFixed(1)} 16 0)`); }
+  }));
+}
+let cam=-PSX;
+function camera(){
+  cam=(player?player.x*PX:0)-PSX;
+  $('trackObj').setAttribute('transform',`translate(${(-cam).toFixed(1)} 0)`);
+  $('lanes').setAttribute('transform',`translate(${(-cam).toFixed(1)} 0)`);
+  const fo=((cam*.18)%TILE+TILE)%TILE, so=((cam*.6)%TILE+TILE)%TILE;
+  $('farIn').setAttribute('transform',`translate(${(-fo).toFixed(1)} 0)`);
+  $('standIn').setAttribute('transform',`translate(${(-so).toFixed(1)} 0)`);
+}
+
+/* ================= HUD ================= */
+let miniDots=[];
+function buildMini(){
+  const m=$('mini');
+  m.innerHTML=`<rect x="8" y="10" width="304" height="10" rx="5" fill="#fff" stroke="#e6dccf" stroke-width="2.5"/>
+    <path d="M322 4 V27" stroke="#8a90a6" stroke-width="2"/><path d="M323 4 h13 v9 h-13Z" fill="#fff" stroke="#4b4566" stroke-width="1.2"/>
+    <path d="M323 4 h4.3 v4.5 h-4.3Z M331.6 4 h4.3 v4.5 h-4.3Z M327.3 8.5 h4.3 v4.5 h-4.3Z" fill="#4b4566"/>`;
+  miniDots=runners.map(r=>{
+    const g=node('g',{},r.isP
+      ?`<circle r="9" fill="${JERSEY[r.lane][0]}" stroke="#fff" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff" font-family="sans-serif">你</text>`
+      :`<circle r="6" fill="${JERSEY[r.lane][0]}" stroke="#fff" stroke-width="2"/>`);
+    return {r,g};
+  });
+  miniDots.filter(d=>!d.r.isP).concat(miniDots.filter(d=>d.r.isP)).forEach(d=>m.appendChild(d.g));
+}
+function updateHUD(){
+  if(mode==='race'||mode==='finish'){
+    $('timeNum').textContent=fmt(player.finished?player.ft:raceT);
+    $('rankNum').textContent=liveRank();
+  }
+  miniDots.forEach(d=>d.g.setAttribute('transform',`translate(${(14+Math.min(1,Math.max(0,d.r.x/FIN))*298).toFixed(1)} 15)`));
+  updateNext();
+}
+function updateNext(){
+  const on=mode==='race'&&player&&!player.finished;
+  $('bL').classList.toggle('next',on&&player.lastFoot==='R');
+  $('bR').classList.toggle('next',on&&player.lastFoot==='L');
+}
+let toastT=null;
+function showToast(t,bad){
+  const el=$('toast'); el.textContent=t; el.classList.toggle('bad',!!bad);
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+}
+
+/* ================= 主迴圈 ================= */
+let T=0, last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(mode!=='pause'){
+    T+=dt;
+    if(mode==='count') stepCount(dt);
+    if(mode==='race'||mode==='finish') stepRace(dt);
+    if(mode!=='podium'){
+      runners.forEach(r=>animRunner(r,dt));
+      stepPuffs(dt); stepHurdles(dt); camera(); updateHUD();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= 存檔 ================= */
+function load(k,def){ try{ const v=localStorage.getItem(KEY+k); return v==null?def:JSON.parse(v); }catch(e){ return def; } }
+function save(k,v){ try{ localStorage.setItem(KEY+k,JSON.stringify(v)); }catch(e){} }
+function shortDate(){ const t=new Date(); return `${t.getFullYear()}/${t.getMonth()+1}/${t.getDate()}`; }
+function record(rank,t){
+  if(!isFinite(t)) return {isNew:false};
+  const best=load('best',null), isNew=best==null||t<best;
+  if(isNew) save('best',+t.toFixed(2));
+  const top=load('top',[]); top.push({t:+t.toFixed(2),r:rank,d:shortDate()});
+  top.sort((a,b)=>a.t-b.t); save('top',top.slice(0,5));
+  if(rank<=3){ const tr=load('trophies',[]); tr.push({m:rank,t:+t.toFixed(2),d:shortDate(),k:myKind}); save('trophies',tr.slice(-200)); }
+  return {isNew};
+}
+
+/* ================= 頒獎台 ================= */
+function endRace(){
+  mode='podium';
+  $('cd').classList.remove('on');
+  const res=results(), myRank=res.findIndex(o=>o.r.isP)+1, myT=res[myRank-1].t;
+  const rec=record(myRank,myT);
+  $('lanes').style.display='none'; $('trackObj').style.display='none';
+  puffs.forEach(p=>p.c.remove()); puffs=[];
+  buildPodium(res);
+  // 名次表
+  let h='';
+  res.forEach((o,i)=>{
+    const r=o.r, n=i+1, bg=n<=3?MEDAL[n][1]:'';
+    h+=`<div class="rrow${r.isP?' me':''}"><div class="no" ${bg?`style="background:${bg}"`:''}>${n}</div>${head(r.kind)}
+      <div class="nm">${NAME[r.kind]}${r.isP?'<span class="you">你</span>':''}</div>
+      <div class="tm">${isFinite(o.t)?fmt(o.t)+' 秒':'未完成'}</div>${r.isP&&rec.isNew?'<span class="newrec">新紀錄</span>':''}</div>`;
+  });
+  let msg;
+  if(!isFinite(myT)) msg='時間到了，下次要跑到終點喔';
+  else if(myRank<=3) msg=`拿到${MEDAL[myRank][3]}獎盃，已經放進獎盃櫃！`;
+  else msg=`第 ${myRank} 名，再快一點就能站上頒獎台！`;
+  $('rankCard').innerHTML=h+`<div class="msg">${msg}</div>`;
+  show('sPodium');
+}
+function buildPodium(res){
+  const P={1:[180,262,'#ffd45a','#d9a22a'],2:[84,290,'#e3e9f1','#9aa6b8'],3:[276,310,'#eeb07a','#b8733e']};
+  let s='';
+  // 彩帶
+  const cc=['#e8553f','#ffd45a','#5aa9d6','#8cc66a','#b08cf0','#f48fa8'];
+  for(let i=0;i<34;i++){
+    const x=Math.random()*360, d=(2.2+Math.random()*2).toFixed(2), dl=(-Math.random()*4).toFixed(2), w=4+Math.random()*4;
+    s+=`<rect x="${x.toFixed(0)}" y="-20" width="${w.toFixed(1)}" height="${(w*1.6).toFixed(1)}" rx="1.5" fill="${cc[i%6]}" style="animation:conf ${d}s linear ${dl}s infinite;transform-box:fill-box;transform-origin:center"/>`;
+  }
+  // 標題緞帶
+  s+=`<path d="M58 70 L40 84 L58 98 L50 84Z" fill="#cf6a2c"/><path d="M302 70 L320 84 L302 98 L310 84Z" fill="#cf6a2c"/>
+    <rect x="56" y="62" width="248" height="40" rx="10" fill="#f08a4b" stroke="#fff" stroke-width="3"/>
+    <text x="180" y="90" text-anchor="middle" font-size="21" font-weight="bold" fill="#fff" letter-spacing="8" font-family="sans-serif">頒獎台</text>
+    <text x="180" y="124" text-anchor="middle" font-size="13" font-weight="bold" fill="#8a5a3c" letter-spacing="2" font-family="sans-serif" stroke="#fff" stroke-width="4" paint-order="stroke">100 公尺跨欄賽跑</text>`;
+  // 台子
+  [2,1,3].forEach(n=>{
+    const [cx,top,c,d]=P[n];
+    s+=`<rect x="${cx-48}" y="${top}" width="96" height="${378-top}" rx="6" fill="#fffaf3" stroke="#e6dccf" stroke-width="3"/>
+      <rect x="${cx-48}" y="${top}" width="96" height="12" rx="6" fill="${c}" stroke="${d}" stroke-width="2"/>
+      <circle cx="${cx}" cy="${top+44}" r="20" fill="${c}" stroke="${d}" stroke-width="3"/>
+      <text x="${cx}" y="${top+52}" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff" stroke="${d}" stroke-width="3" paint-order="stroke" font-family="sans-serif">${n}</text>`;
+  });
+  // 動物拿著獎盃
+  res.slice(0,3).forEach((o,i)=>{
+    const n=i+1, [cx,top]=P[n], r=o.r;
+    s+=`<g transform="translate(${cx} ${top})"><ellipse cx="0" cy="0" rx="20" ry="4" fill="rgba(120,60,30,.18)"/>
+      <g transform="scale(1.05)">${runnerArt(r.kind,JERSEY[r.lane],NL-r.lane,{lb:0,lf:0,ab:-150,af:150})}</g>
+      <g transform="translate(-24 -38) scale(.8)">${trophy(n,o.t)}</g>
+      ${r.isP?`<g transform="translate(0 -108)"><path d="M-6 6 L6 6 L0 13Z" fill="#e8553f"/><rect x="-15" y="-12" width="30" height="19" rx="9.5" fill="#e8553f" stroke="#fff" stroke-width="2.5"/><text x="0" y="2" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff" font-family="sans-serif">你</text></g>`:''}</g>`;
+  });
+  $('podSvg').innerHTML=DEFS+`<style>@keyframes conf{from{transform:translateY(0) rotate(0)}to{transform:translateY(400px) rotate(540deg)}}</style>`+s;
+}
+
+/* ================= 首頁 / 紀錄 ================= */
+function buildPicks(){
+  $('picks').innerHTML=KINDS.map(k=>`<button class="pk${k===myKind?' on':''}" data-k="${k}">${head(k)}<span>${NAME[k]}</span></button>`).join('');
+  $('picks').querySelectorAll('.pk').forEach(b=>b.onclick=()=>{ myKind=b.dataset.k; save('pick',myKind); buildPicks(); titleScene(); });
+}
+function titleScene(){
+  mode='title';
+  setupRace();
+  $('lanes').style.display=''; $('trackObj').style.display='';
+}
+function counts(){ const tr=load('trophies',[]); return [1,2,3].map(m=>tr.filter(o=>o.m===m).length); }
+function updateTitle(){
+  const best=load('best',null);
+  $('bestRow').innerHTML=best==null?'還沒有成績，快上場吧！':`最佳成績<b>${fmt(best)}</b>秒`;
+  const c=counts();
+  let h=`<button class="chipbtn" id="recBtn">${trophySVG(1).replace('<svg ','<svg style="width:22px;height:28px" ')}我的獎盃櫃</button>`;
+  [1,2,3].forEach((m,i)=>{ if(c[i]) h+=`<div class="cnt">${trophySVG(m)}${c[i]}</div>`; });
+  $('titleRow').innerHTML=h;
+  $('recBtn').onclick=showRecords;
+}
+function showRecords(){
+  const tr=load('trophies',[]), top=load('top',[]), c=counts();
+  $('recCounts').innerHTML=[1,2,3].map((m,i)=>`<div class="cnt">${trophySVG(m)}${MEDAL[m][3]} ${c[i]}</div>`).join('');
+  const best=tr.slice().sort((a,b)=>a.t-b.t).slice(0,12);
+  $('recShelf').innerHTML = best.length
+    ? `<div class="shelf">${best.map(o=>`<div>${trophySVG(o.m,o.t)}</div>`).join('')}${'<div></div>'.repeat((4-best.length%4)%4)}</div>`
+    : `<div class="emptyrec">跑進前三名就能拿到獎盃，獎盃上會寫你的秒數</div>`;
+  $('recTop').innerHTML = top.length
+    ? `<table class="reclist">${top.map((r,i)=>`<tr><td>${i+1}</td><td>${fmt(r.t)} 秒</td><td>第 ${r.r} 名　${r.d}</td></tr>`).join('')}</table>`
+    : `<div class="emptyrec">還沒有成績</div>`;
+  $('recModal').classList.add('on');
+}
+function goTitle(){
+  closeModals();
+  $('cd').classList.remove('on');
+  titleScene(); updateTitle(); buildPicks();
+  show('sTitle');
+}
+
+/* ================= 畫面切換 ================= */
+function show(id){ document.querySelectorAll('#main .screen').forEach(s=>s.classList.toggle('on',s.id===id)); }
+function closeModals(){ document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on')); }
+function pause(){ if(mode!=='race'&&mode!=='count'&&mode!=='finish') return; prevMode=mode; mode='pause'; $('pauseModal').classList.add('on'); }
+function resume(){ $('pauseModal').classList.remove('on'); if(mode==='pause'){ mode=prevMode; last=performance.now(); } }
+
+$('startBtn').onclick=startGame;
+$('pauseBtn').onclick=pause;
+$('pauseGo').onclick=resume;
+$('pauseHome').onclick=goTitle;
+$('podHome').onclick=goTitle;
+$('podAgain').onclick=startGame;
+$('recClose').onclick=()=>$('recModal').classList.remove('on');
+
+/* 按鈕：按下去就算，可以兩隻手指一起按 */
+const bindBtn=(id,fn)=>$(id).addEventListener('pointerdown',e=>{ e.preventDefault(); fn(); },{passive:false});
+bindBtn('bL',()=>foot('L')); bindBtn('bR',()=>foot('R')); bindBtn('bJ',jump);
+document.addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  const k=e.code;
+  if(k==='ArrowLeft'||k==='KeyA'){ e.preventDefault(); foot('L'); }
+  else if(k==='ArrowRight'||k==='KeyD'){ e.preventDefault(); foot('R'); }
+  else if(k==='ArrowUp'||k==='Space'||k==='KeyW'){ e.preventDefault(); jump(); }
+});
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
+
+/* ================= 禁止縮放、下拉重整 ================= */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchstart',e=>{ if(e.touches.length>1 && !(e.target.closest&&e.target.closest('.ctl'))) e.preventDefault(); },{passive:false});
+document.addEventListener('touchmove',e=>{ if(!(e.target.closest&&e.target.closest('.panel'))) e.preventDefault(); },{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  const t=e.target;
+  if(now-lastTouchEnd<350 && !(t.closest && t.closest('button:not(.ctl)'))) e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
+document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&['+','-','=','_','0'].includes(e.key)) e.preventDefault(); });
+document.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ================= 開始 ================= */
+buildBG();
+layout();
+window.addEventListener('resize',layout);
+window.addEventListener('orientationchange',()=>setTimeout(layout,200));
+if(window.visualViewport) window.visualViewport.addEventListener('resize',layout);
+if(!KINDS.includes(myKind)) myKind='rabbit';
+buildPicks(); titleScene(); updateTitle();
+requestAnimationFrame(frame);
+}
+</script>
+<script data-goatcounter="https://onepoint.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
