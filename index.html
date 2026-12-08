@@ -132,6 +132,12 @@
   .reclist td:last-child{text-align:right;color:var(--sub);font-size:12.5px}
   .emptyrec{color:var(--sub);font-size:13.5px;padding:10px 0 14px}
   .counts{display:flex;gap:8px;justify-content:center;margin:2px 0 8px}
+  /* 聲音開關、版本 */
+  .sndwrap{display:flex;gap:6px}
+  .sndbtn{cursor:pointer;width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid var(--line);box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center;padding:0}
+  .sndbtn svg{width:20px;height:20px}
+  .sndrow{display:flex;justify-content:center;gap:6px;margin:-2px 0 12px;font-size:13px;color:var(--sub);align-items:center}
+  .ver{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:9.5px;line-height:12px;color:rgba(70,90,50,.6);letter-spacing:.5px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -162,8 +168,9 @@
       <div class="rule">左腳、右腳輪流按來跑步，看到跨欄就按「跳」</div>
       <div class="bestrow" id="bestRow"></div>
       <button class="btn" id="startBtn">上場比賽</button>
-      <div class="minirow" id="titleRow"></div>
+      <div class="minirow"><div id="titleRow" class="minirow" style="margin:0"></div><div class="sndwrap"></div></div>
     </div>
+    <div class="ver">v2026.12.09 00:45</div>
   </section>
 
   <!-- 比賽 -->
@@ -198,6 +205,7 @@
 <div class="modal" id="pauseModal"><div class="stage"><div class="panel">
   <h2>休息一下</h2>
   <p>大家都停下來等你喔</p>
+  <div class="sndrow"><span>音樂 / 音效</span><div class="sndwrap"></div></div>
   <div class="row">
     <button class="btn ghost small" id="pauseHome">回首頁</button>
     <button class="btn small" id="pauseGo">繼續比賽</button>
@@ -568,14 +576,15 @@ function startJump(r){ r.air=JT; }
 function crash(r,hi){
   r.stun=r.isP?1.0:.8; r.v=0; r.air=0;
   const h=hurdles[r.lane][hi]; if(h) h.down=true;
-  if(r.isP) showToast('跌倒了！快站起來',true);
+  if(r.isP){ showToast('跌倒了！快站起來',true); SFX.crash(); }
 }
 function foot(side){
   press(side==='L'?'bL':'bR');
   if(mode!=='race') return;
   const p=player;
   if(p.finished||p.stun>0||p.lock>0||p.air>0) return;
-  if(p.lastFoot===side){ p.v*=.5; p.lock=.22; p.lastFoot=null; p.stride=0; showToast('左右腳要輪流按喔',true); return; }
+  if(p.lastFoot===side){ p.v*=.5; p.lock=.22; p.lastFoot=null; p.stride=0; showToast('左右腳要輪流按喔',true); SFX.bad(); return; }
+  SFX.step(side);
   p.lastFoot=side; p.v=Math.min(VMAX,p.v+TAP_A); p.stride=side==='L'?1:-1; p.strideT=.32;
 }
 function jump(){
@@ -583,7 +592,7 @@ function jump(){
   if(mode!=='race') return;
   const p=player;
   if(p.finished||p.stun>0||p.air>0) return;
-  startJump(p);
+  startJump(p); SFX.jump();
 }
 function press(id){ const b=$(id); b.classList.add('down'); setTimeout(()=>b.classList.remove('down'),90); }
 
@@ -596,7 +605,9 @@ function startGame(){
   setupRace();
   $('lanes').style.display=''; $('trackObj').style.display='';
   mode='count'; raceT=0; cdIdx=0; cdT=CD[0][1]; showCD(CD[0][0]);
+  setSong(null); setTimeout(()=>SFX.ready(),60);
   $('timeNum').textContent='0.00'; $('rankNum').textContent='-';
+  $('toast').classList.remove('on');
   updateNext();
   show('sGame');
 }
@@ -608,7 +619,8 @@ function stepCount(dt){
   if(cdT<=0){
     cdIdx++;
     showCD(CD[cdIdx][0]); cdT=CD[cdIdx][1];
-    if(cdIdx===CD.length-1){ mode='race'; raceT=0; cdHide=CD[cdIdx][1]; }
+    SFX.beep(cdIdx===CD.length-1);
+    if(cdIdx===CD.length-1){ mode='race'; raceT=0; cdHide=CD[cdIdx][1]; setSong('race'); }
   }
 }
 function stepRace(dt){
@@ -649,6 +661,7 @@ function stepRace(dt){
 function playerFinish(){
   mode='finish'; finT=0;
   showToast(`抵達終點！${fmt(player.ft)} 秒`);
+  SFX.finish();
   $('bL').classList.remove('next'); $('bR').classList.remove('next');
 }
 function results(){
@@ -817,6 +830,9 @@ function endRace(){
   else msg=`第 ${myRank} 名，再快一點就能站上頒獎台！`;
   $('rankCard').innerHTML=h+`<div class="msg">${msg}</div>`;
   show('sPodium');
+  setSong('title');
+  if(isFinite(myT)&&myRank<=3) SFX.fanfare(); else SFX.aww();
+  if(rec.isNew) setTimeout(()=>SFX.record(),1400);
 }
 function buildPodium(res){
   const P={1:[180,262,'#ffd45a','#d9a22a'],2:[84,290,'#e3e9f1','#9aa6b8'],3:[276,310,'#eeb07a','#b8733e']};
@@ -854,10 +870,10 @@ function buildPodium(res){
 /* ================= 首頁 / 紀錄 ================= */
 function buildPicks(){
   $('picks').innerHTML=KINDS.map(k=>`<button class="pk${k===myKind?' on':''}" data-k="${k}">${head(k)}<span>${NAME[k]}</span></button>`).join('');
-  $('picks').querySelectorAll('.pk').forEach(b=>b.onclick=()=>{ myKind=b.dataset.k; save('pick',myKind); buildPicks(); titleScene(); });
+  $('picks').querySelectorAll('.pk').forEach(b=>b.onclick=()=>{ myKind=b.dataset.k; save('pick',myKind); SFX.pop(); buildPicks(); titleScene(); });
 }
 function titleScene(){
-  mode='title';
+  mode='title'; setSong('title');
   setupRace();
   $('lanes').style.display=''; $('trackObj').style.display='';
 }
@@ -889,6 +905,138 @@ function goTitle(){
   titleScene(); updateTitle(); buildPicks();
   show('sTitle');
 }
+
+
+/* ================= 聲音：背景音樂與音效（全部用程式合成） ================= */
+let audioPref=load('audio',{music:true,sound:true}); if(!audioPref||typeof audioPref!=='object') audioPref={music:true,sound:true};
+let AC=null, MG=null, SG=null, NOISE=null;
+function audioInit(){
+  try{
+    if(!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      const master=AC.createGain(); master.gain.value=.9; master.connect(AC.destination);
+      MG=AC.createGain(); MG.gain.value=0; MG.connect(master);
+      SG=AC.createGain(); SG.connect(master);
+      NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+      const d=NOISE.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+      setInterval(bgmTick,80);
+    }
+    if(AC.state==='suspended'&&!document.hidden) AC.resume();
+    applyVolumes();
+  }catch(e){}
+}
+function applyVolumes(){
+  if(!AC) return;
+  const t=AC.currentTime;
+  MG.gain.cancelScheduledValues(t); MG.gain.setTargetAtTime(audioPref.music?.14:0,t,.15);
+  SG.gain.value=audioPref.sound?1:0;
+}
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function note(bus,t,m,d,type,vol,slide){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(m>20?mtof(m):-m,t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+d);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t+d+.05);
+}
+function nz(bus,t,d,vol,freq,type='bandpass',sweep){
+  const s=AC.createBufferSource(); s.buffer=NOISE;
+  const f=AC.createBiquadFilter(); f.type=type; f.frequency.setValueAtTime(freq,t); f.Q.value=1;
+  if(sweep) f.frequency.exponentialRampToValueAtTime(sweep,t+d);
+  const g=AC.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  s.connect(f); f.connect(g); g.connect(bus); s.start(t,Math.random()*.5); s.stop(t+d+.05);
+}
+
+/* 背景音樂：首頁是輕快的進行曲，比賽中是更快的衝刺曲（每一步是八分音符） */
+const SONGS={
+  title:{bpm:116, drum:false,
+    mel:[72,0,76,0,79,0,76,0, 77,0,81,0,79,77,76,0, 74,0,79,0,83,0,79,0, 84,0,79,0,76,0,0,0,
+         76,0,81,0,79,76,72,0, 77,77,76,74,72,0,74,0, 76,0,74,0,71,0,74,0, 72,0,67,0,72,0,0,0],
+    bass:[48,53,55,48,57,53,55,48]},
+  race:{bpm:162, drum:true,
+    mel:[72,76,79,84,79,76,72,76, 77,81,84,81,77,81,84,86, 79,83,86,83,79,83,86,88, 84,0,79,0,84,0,0,0,
+         76,0,76,79,81,0,79,76, 77,0,77,81,84,0,81,77, 79,0,79,83,86,84,83,81, 84,0,79,0,72,0,0,0],
+    bass:[48,53,55,48,57,53,55,48]}
+};
+let song=null, step=0, nextT=0;
+function setSong(name){
+  if(song===name) return;
+  song=name; step=0; if(AC) nextT=AC.currentTime+.08;
+}
+function bgmTick(){
+  if(!AC||!song||AC.state!=='running') return;
+  const S=SONGS[song], dur=60/S.bpm/2;
+  if(nextT<AC.currentTime) nextT=AC.currentTime+.05;
+  while(nextT<AC.currentTime+.25){
+    const i=step%S.mel.length, bar=Math.floor(i/8), b=i%8, root=S.bass[bar];
+    const m=S.mel[i];
+    if(m){ note(MG,nextT,m,dur*1.7,'triangle',.5); note(MG,nextT,m+12,dur*.9,'sine',.12); }
+    if(S.drum){
+      if(b%2===0) note(MG,nextT,root-12+(b%4?7:0),dur*.9,'triangle',.55);
+      else { note(MG,nextT,root+4,dur*.6,'square',.07); note(MG,nextT,root+7,dur*.6,'square',.06); }
+      if(b===0||b===4) note(MG,nextT,-120,.12,'sine',.7,45);
+      if(b===2||b===6) nz(MG,nextT,.09,.35,1800);
+      nz(MG,nextT,.03,.12,8000,'highpass');
+    }else{
+      if(b%2===0) note(MG,nextT,root-12+(b%4?7:0),dur*1.6,'triangle',.5);
+      if(b%2===1){ note(MG,nextT,root+4,dur*.8,'sine',.09); note(MG,nextT,root+7,dur*.8,'sine',.08); }
+    }
+    nextT+=dur; step++;
+  }
+}
+
+/* 音效 */
+const SFX={
+  ok(){ return AC&&audioPref.sound&&AC.state==='running'; },
+  tap(){ if(!this.ok()) return; const t=AC.currentTime; note(SG,t,84,.07,'sine',.16); },
+  pop(){ if(!this.ok()) return; const t=AC.currentTime; note(SG,t,-520,.12,'sine',.22,1100); },
+  step(side){ if(!this.ok()) return; const t=AC.currentTime;
+    nz(SG,t,.06,.5,side==='L'?520:680,'lowpass'); note(SG,t,side==='L'?-150:-180,.06,'sine',.25,80); },
+  bad(){ if(!this.ok()) return; const t=AC.currentTime; note(SG,t,-260,.18,'square',.09,150); note(SG,t+.09,-200,.2,'square',.08,110); },
+  jump(){ if(!this.ok()) return; const t=AC.currentTime; note(SG,t,-330,.24,'sine',.22,900); nz(SG,t,.16,.12,1500,'bandpass',3500); },
+  crash(){ if(!this.ok()) return; const t=AC.currentTime;
+    nz(SG,t,.2,.7,700,'lowpass'); note(SG,t,-140,.25,'sine',.5,50); nz(SG,t+.02,.12,.25,3200);
+    [88,91,95].forEach((m,i)=>note(SG,t+.25+i*.09,m,.18,'sine',.07)); },
+  beep(hi){ if(!this.ok()) return; const t=AC.currentTime;
+    if(hi){ nz(SG,t,.18,.6,2500,'bandpass',600); note(SG,t,84,.45,'square',.09); note(SG,t,91,.45,'sine',.1); }
+    else note(SG,t,72,.18,'square',.09); },
+  ready(){ if(!this.ok()) return; const t=AC.currentTime; note(SG,t,67,.2,'sine',.14); note(SG,t+.12,72,.25,'sine',.14); },
+  cheer(){ if(!this.ok()) return; const t=AC.currentTime;
+    const s=AC.createBufferSource(); s.buffer=NOISE; s.loop=true;
+    const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1100; f.Q.value=.7;
+    const g=AC.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.22,t+.4); g.gain.exponentialRampToValueAtTime(.0001,t+2.4);
+    s.connect(f); f.connect(g); g.connect(SG); s.start(t); s.stop(t+2.5);
+    for(let i=0;i<6;i++) note(SG,t+.1+i*.2,-(900+Math.random()*500),.12,'sine',.03,1400+Math.random()*600); },
+  finish(){ if(!this.ok()) return; const t=AC.currentTime;
+    [72,76,79,84].forEach((m,i)=>note(SG,t+i*.09,m,.22,'square',.07)); note(SG,t+.36,88,.5,'triangle',.12); this.cheer(); },
+  fanfare(){ if(!this.ok()) return; const t=AC.currentTime;
+    const seq=[[67,.15],[72,.15],[76,.15],[79,.3],[76,.15],[79,.7]]; let k=0;
+    seq.forEach(([m,d])=>{ note(SG,t+k,m,d+.15,'square',.07); note(SG,t+k,m+12,d+.1,'sine',.08); k+=d; });
+    [72,76,79,84].forEach(m=>note(SG,t+k-.7,m,1.2,'triangle',.06)); },
+  aww(){ if(!this.ok()) return; const t=AC.currentTime; [76,74,72].forEach((m,i)=>note(SG,t+i*.18,m,.3,'triangle',.11)); note(SG,t+.54,67,.6,'triangle',.1); },
+  record(){ if(!this.ok()) return; const t=AC.currentTime; [84,88,91,96].forEach((m,i)=>note(SG,t+i*.08,m,.3,'sine',.1)); }
+};
+
+/* 聲音開關按鈕 */
+const ICO_MUSIC=on=>`<svg viewBox="0 0 24 24"><path d="M9 17.5 V5.5 L19 3.5 V15.5" fill="none" stroke="#f08a4b" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.8" rx="3.2" ry="2.6" fill="#f08a4b"/><ellipse cx="16.6" cy="15.8" rx="3.2" ry="2.6" fill="#f08a4b"/>${on?'':'<path d="M3 3 L21 21" stroke="#9a8a80" stroke-width="2.6" stroke-linecap="round"/>'}</svg>`;
+const ICO_SOUND=on=>`<svg viewBox="0 0 24 24"><path d="M3 9 H7 L12 4.5 V19.5 L7 15 H3Z" fill="#f08a4b"/>${on?'<path d="M15.5 8.5 Q18 12 15.5 15.5 M18 6 Q22.5 12 18 18" fill="none" stroke="#f08a4b" stroke-width="2.2" stroke-linecap="round"/>':'<path d="M15.5 9 L21 15 M21 9 L15.5 15" stroke="#9a8a80" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
+function refreshSndBtns(){
+  document.querySelectorAll('.sndwrap').forEach(w=>w.innerHTML=
+    `<button class="sndbtn" data-snd="music" aria-label="背景音樂">${ICO_MUSIC(audioPref.music)}</button><button class="sndbtn" data-snd="sound" aria-label="音效">${ICO_SOUND(audioPref.sound)}</button>`);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('.sndbtn'); if(!b) return;
+  e.stopPropagation();
+  audioInit();
+  audioPref[b.dataset.snd]=!audioPref[b.dataset.snd];
+  save('audio',audioPref); applyVolumes(); refreshSndBtns();
+  if(b.dataset.snd==='sound') SFX.tap();
+},true);
+/* 第一次碰螢幕才能開聲音（瀏覽器規定） */
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,audioInit,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume(); });
+/* 一般按鈕的點擊聲 */
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.btn,.chipbtn'); if(b) SFX.tap(); });
 
 /* ================= 畫面切換 ================= */
 function show(id){ document.querySelectorAll('#main .screen').forEach(s=>s.classList.toggle('on',s.id===id)); }
@@ -939,7 +1087,7 @@ window.addEventListener('resize',layout);
 window.addEventListener('orientationchange',()=>setTimeout(layout,200));
 if(window.visualViewport) window.visualViewport.addEventListener('resize',layout);
 if(!KINDS.includes(myKind)) myKind='rabbit';
-buildPicks(); titleScene(); updateTitle();
+buildPicks(); titleScene(); updateTitle(); refreshSndBtns();
 requestAnimationFrame(frame);
 }
 </script>
