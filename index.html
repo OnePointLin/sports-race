@@ -170,7 +170,7 @@
       <button class="btn" id="startBtn">上場比賽</button>
       <div class="minirow"><div id="titleRow" class="minirow" style="margin:0"></div><div class="sndwrap"></div></div>
     </div>
-    <div class="ver">v2026.12.09 00:45</div>
+    <div class="ver">v2026.12.10 08:35</div>
   </section>
 
   <!-- 比賽 -->
@@ -913,6 +913,7 @@ let AC=null, MG=null, SG=null, NOISE=null;
 function audioInit(){
   try{
     if(!AC){
+      try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
       AC=new (window.AudioContext||window.webkitAudioContext)();
       const master=AC.createGain(); master.gain.value=.9; master.connect(AC.destination);
       MG=AC.createGain(); MG.gain.value=0; MG.connect(master);
